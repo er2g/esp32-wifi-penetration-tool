@@ -1,0 +1,647 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ESP32 Smart WiFi Monitor</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        body {
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            background: linear-gradient(135deg, #0f0c29 0%, #302b63 50%, #24243e 100%);
+            min-height: 100vh;
+            color: #e0e0e0;
+            padding: 20px;
+        }
+        
+        .container { max-width: 1400px; margin: 0 auto; }
+        
+        h1 {
+            text-align: center;
+            background: linear-gradient(90deg, #00f5ff, #ff00ff);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            font-size: 2.5em;
+            margin-bottom: 10px;
+        }
+        
+        .subtitle {
+            text-align: center;
+            color: #888;
+            margin-bottom: 30px;
+        }
+        
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+        
+        .panel {
+            background: rgba(255,255,255,0.05);
+            backdrop-filter: blur(10px);
+            border-radius: 16px;
+            padding: 20px;
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+        
+        .panel-title {
+            font-size: 1.1em;
+            color: #00f5ff;
+            margin-bottom: 15px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 15px;
+        }
+        
+        .stat-card {
+            background: rgba(0,0,0,0.2);
+            border-radius: 12px;
+            padding: 20px;
+            text-align: center;
+            transition: transform 0.3s;
+        }
+        
+        .stat-card:hover { transform: translateY(-5px); }
+        
+        .stat-value {
+            font-size: 2.5em;
+            font-weight: bold;
+            background: linear-gradient(90deg, #00f5ff, #00ff88);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        
+        .stat-label {
+            color: #888;
+            font-size: 0.9em;
+            margin-top: 5px;
+        }
+        
+        .controls {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+        
+        button {
+            background: linear-gradient(135deg, #00f5ff 0%, #0099cc 100%);
+            border: none;
+            padding: 12px 24px;
+            border-radius: 8px;
+            color: #000;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-size: 0.95em;
+        }
+        
+        button:hover {
+            transform: scale(1.05);
+            box-shadow: 0 0 20px rgba(0,245,255,0.4);
+        }
+        
+        button:disabled {
+            background: #444;
+            color: #888;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+        
+        button.danger {
+            background: linear-gradient(135deg, #ff4757 0%, #cc0033 100%);
+            color: #fff;
+        }
+        
+        button.success {
+            background: linear-gradient(135deg, #00ff88 0%, #00cc66 100%);
+            color: #000;
+        }
+        
+        .status-indicator {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-size: 0.9em;
+            font-weight: bold;
+        }
+        
+        .status-idle { background: rgba(255,193,7,0.2); color: #ffc107; }
+        .status-running { background: rgba(0,255,136,0.2); color: #00ff88; animation: pulse 2s infinite; }
+        .status-error { background: rgba(255,71,87,0.2); color: #ff4757; }
+        
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+        
+        .channel-badge {
+            display: inline-block;
+            background: linear-gradient(135deg, #ff00ff, #ff00aa);
+            color: #fff;
+            padding: 5px 12px;
+            border-radius: 15px;
+            font-weight: bold;
+            font-size: 0.9em;
+        }
+        
+        .network-list {
+            max-height: 400px;
+            overflow-y: auto;
+        }
+        
+        .network-item {
+            background: rgba(0,0,0,0.2);
+            border-radius: 10px;
+            padding: 15px;
+            margin-bottom: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            transition: all 0.3s;
+            border-left: 4px solid transparent;
+        }
+        
+        .network-item:hover {
+            background: rgba(255,255,255,0.08);
+            transform: translateX(5px);
+        }
+        
+        .network-item.have-handshake { border-left-color: #00ff88; }
+        .network-item.missing { border-left-color: #ff4757; }
+        .network-item.pending { border-left-color: #ffc107; }
+        
+        .network-info { flex: 1; }
+        
+        .network-ssid {
+            font-weight: bold;
+            color: #fff;
+            font-size: 1.1em;
+            margin-bottom: 5px;
+        }
+        
+        .network-meta {
+            font-size: 0.85em;
+            color: #888;
+        }
+        
+        .network-status {
+            padding: 5px 12px;
+            border-radius: 15px;
+            font-size: 0.8em;
+            font-weight: bold;
+            text-transform: uppercase;
+        }
+        
+        .status-have_handshake { background: rgba(0,255,136,0.2); color: #00ff88; }
+        .status-have_pmkid { background: rgba(0,245,255,0.2); color: #00f5ff; }
+        .status-missing { background: rgba(255,71,87,0.2); color: #ff4757; }
+        .status-pending { background: rgba(255,193,7,0.2); color: #ffc107; }
+        .status-unknown { background: rgba(136,136,136,0.2); color: #888; }
+        
+        .priority-bar {
+            width: 100%;
+            height: 6px;
+            background: rgba(255,255,255,0.1);
+            border-radius: 3px;
+            margin-top: 8px;
+            overflow: hidden;
+        }
+        
+        .priority-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #ff00ff, #00f5ff);
+            border-radius: 3px;
+            transition: width 0.5s;
+        }
+        
+        .log-container {
+            background: rgba(0,0,0,0.3);
+            border-radius: 10px;
+            padding: 15px;
+            font-family: 'Fira Code', 'Courier New', monospace;
+            font-size: 0.85em;
+            max-height: 250px;
+            overflow-y: auto;
+        }
+        
+        .log-entry {
+            padding: 4px 0;
+            border-bottom: 1px solid rgba(255,255,255,0.05);
+        }
+        
+        .log-time { color: #666; margin-right: 10px; }
+        .log-info { color: #00f5ff; }
+        .log-success { color: #00ff88; }
+        .log-error { color: #ff4757; }
+        .log-warning { color: #ffc107; }
+        
+        .filter-tabs {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+        
+        .filter-tab {
+            background: rgba(255,255,255,0.05);
+            border: 1px solid rgba(255,255,255,0.1);
+            padding: 8px 16px;
+            border-radius: 20px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        
+        .filter-tab.active {
+            background: linear-gradient(135deg, #00f5ff, #0099cc);
+            color: #000;
+            border-color: transparent;
+        }
+        
+        .progress-ring {
+            width: 80px;
+            height: 80px;
+            margin: 0 auto;
+        }
+        
+        .progress-ring circle {
+            fill: none;
+            stroke-width: 8;
+        }
+        
+        .progress-ring .bg {
+            stroke: rgba(255,255,255,0.1);
+        }
+        
+        .progress-ring .progress {
+            stroke: url(#gradient);
+            stroke-linecap: round;
+            transform: rotate(-90deg);
+            transform-origin: 50% 50%;
+            transition: stroke-dashoffset 0.5s;
+        }
+        
+        .completion-text {
+            text-align: center;
+            margin-top: 10px;
+            font-size: 1.2em;
+            font-weight: bold;
+        }
+        
+        .empty-state {
+            text-align: center;
+            padding: 40px;
+            color: #666;
+        }
+        
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        
+        ::-webkit-scrollbar-track {
+            background: rgba(0,0,0,0.2);
+            border-radius: 4px;
+        }
+        
+        ::-webkit-scrollbar-thumb {
+            background: rgba(255,255,255,0.2);
+            border-radius: 4px;
+        }
+        
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(255,255,255,0.3);
+        }
+    </style>
+</head>
+<body>
+    <svg width="0" height="0">
+        <defs>
+            <linearGradient id="gradient" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stop-color="#00f5ff"/>
+                <stop offset="100%" stop-color="#ff00ff"/>
+            </linearGradient>
+        </defs>
+    </svg>
+
+    <div class="container">
+        <h1>🔐 Smart WiFi Monitor</h1>
+        <p class="subtitle">Otomatik Fırsat Yakalama & Ağ Veritabanı</p>
+        
+        <!-- Kontrol Paneli -->
+        <div class="panel">
+            <div class="panel-title">🎮 Kontrol</div>
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 15px;">
+                <div class="controls">
+                    <button id="btnStart" class="success" onclick="startMonitor()">▶️ Başlat</button>
+                    <button id="btnStop" class="danger" onclick="stopMonitor()" disabled>⏹ Durdur</button>
+                    <button onclick="loadDatabase()">🔄 Yenile</button>
+                </div>
+                <div id="monitorStatus" class="status-indicator status-idle">
+                    ⚪ Bekliyor
+                </div>
+            </div>
+        </div>
+
+        <div class="grid">
+            <!-- İstatistikler -->
+            <div class="panel">
+                <div class="panel-title">📊 İstatistikler</div>
+                <div class="stats-grid">
+                    <div class="stat-card">
+                        <div class="stat-value" id="statTotal">0</div>
+                        <div class="stat-label">Toplam Ağ</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-value" id="statHave">0</div>
+                        <div class="stat-label">Handshake Var</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-value" id="statMissing">0</div>
+                        <div class="stat-label">Eksik</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-value" id="statPMKID">0</div>
+                        <div class="stat-label">PMKID</div>
+                    </div>
+                </div>
+                
+                <div style="margin-top: 20px;">
+                    <div class="completion-text">Tamamlanma: <span id="completionRate">0%</span></div>
+                    <div class="progress-ring">
+                        <svg viewBox="0 0 80 80">
+                            <circle class="bg" cx="40" cy="40" r="36"/>
+                            <circle class="progress" cx="40" cy="40" r="36" 
+                                    stroke-dasharray="226" stroke-dashoffset="226" id="progressCircle"/>
+                        </svg>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Durum -->
+            <div class="panel">
+                <div class="panel-title">📡 İzleme Durumu</div>
+                <div style="display: grid; gap: 15px;">
+                    <div style="display: flex; justify-content: space-between; padding: 10px; background: rgba(0,0,0,0.2); border-radius: 8px;">
+                        <span>Durum:</span>
+                        <span id="statusState" style="color: #00f5ff; font-weight: bold;">-</span>
+                    </div>
+                    <div style="display: flex; justify-content: space-between; padding: 10px; background: rgba(0,0,0,0.2); border-radius: 8px;">
+                        <span>Kanal:</span>
+                        <span class="channel-badge" id="statusChannel">-</span>
+                    </div>
+                    <div style="display: flex; justify-content: space-between; padding: 10px; background: rgba(0,0,0,0.2); border-radius: 8px;">
+                        <span>Ağ Bulundu:</span>
+                        <span id="statusNetworks" style="color: #00ff88;">0</span>
+                    </div>
+                    <div style="display: flex; justify-content: space-between; padding: 10px; background: rgba(0,0,0,0.2); border-radius: 8px;">
+                        <span>Handshake:</span>
+                        <span id="statusHandshakes" style="color: #00f5ff;">0</span>
+                    </div>
+                    <div style="display: flex; justify-content: space-between; padding: 10px; background: rgba(0,0,0,0.2); border-radius: 8px;">
+                        <span>Çalışma Süresi:</span>
+                        <span id="statusUptime">0s</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Ağ Listesi -->
+        <div class="panel">
+            <div class="panel-title" style="display: flex; justify-content: space-between; align-items: center;">
+                <span>📡 Ağ Veritabanı</span>
+                <button class="danger" style="padding: 8px 16px; font-size: 0.85em;" onclick="clearDatabase()">🗑 Veritabanını Temizle</button>
+            </div>
+            
+            <div class="filter-tabs">
+                <div class="filter-tab active" onclick="filterNetworks('all')">Tümü</div>
+                <div class="filter-tab" onclick="filterNetworks('missing')">Eksik</div>
+                <div class="filter-tab" onclick="filterNetworks('have')">Tamamlanan</div>
+                <div class="filter-tab" onclick="filterNetworks('high')">Yüksek Öncelik</div>
+            </div>
+            
+            <div class="network-list" id="networkList">
+                <div class="empty-state">Veritabanı yükleniyor...</div>
+            </div>
+        </div>
+        
+        <!-- Log -->
+        <div class="panel">
+            <div class="panel-title">📝 Sistem Logu</div>
+            <div class="log-container" id="logContainer">
+                <div class="log-entry">
+                    <span class="log-time">[Sistem]</span>
+                    <span class="log-info">Smart WiFi Monitor başlatıldı</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let isRunning = false;
+        let statusInterval = null;
+        let networks = [];
+        let currentFilter = 'all';
+        
+        function addLog(msg, type = 'info') {
+            const container = document.getElementById('logContainer');
+            const time = new Date().toLocaleTimeString('tr-TR');
+            const entry = document.createElement('div');
+            entry.className = 'log-entry';
+            entry.innerHTML = `<span class="log-time">[${time}]</span><span class="log-${type}">${msg}</span>`;
+            container.appendChild(entry);
+            container.scrollTop = container.scrollHeight;
+        }
+        
+        async function startMonitor() {
+            try {
+                const res = await fetch('/smart-start', { method: 'POST', body: '1' });
+                const data = await res.json();
+                
+                if (data.status === 'started') {
+                    isRunning = true;
+                    document.getElementById('btnStart').disabled = true;
+                    document.getElementById('btnStop').disabled = false;
+                    document.getElementById('monitorStatus').className = 'status-indicator status-running';
+                    document.getElementById('monitorStatus').innerHTML = '🔴 Çalışıyor';
+                    addLog('Akıllı izleme başlatıldı', 'success');
+                    startStatusPolling();
+                }
+            } catch (e) {
+                addLog('Başlatma hatası: ' + e.message, 'error');
+            }
+        }
+        
+        async function stopMonitor() {
+            try {
+                await fetch('/smart-stop', { method: 'POST' });
+                isRunning = false;
+                document.getElementById('btnStart').disabled = false;
+                document.getElementById('btnStop').disabled = true;
+                document.getElementById('monitorStatus').className = 'status-indicator status-idle';
+                document.getElementById('monitorStatus').innerHTML = '⚪ Bekliyor';
+                addLog('Akıllı izleme durduruldu', 'warning');
+                stopStatusPolling();
+            } catch (e) {
+                addLog('Durdurma hatası: ' + e.message, 'error');
+            }
+        }
+        
+        function startStatusPolling() {
+            statusInterval = setInterval(async () => {
+                try {
+                    const res = await fetch('/smart-status');
+                    const data = await res.json();
+                    
+                    document.getElementById('statusState').textContent = data.state;
+                    document.getElementById('statusChannel').textContent = data.current_channel || '-';
+                    document.getElementById('statusNetworks').textContent = data.networks_found;
+                    document.getElementById('statusHandshakes').textContent = data.handshakes_captured;
+                    document.getElementById('statusUptime').textContent = formatTime(data.uptime_seconds);
+                    
+                    // Handshake yakalandı mı kontrol et
+                    if (data.handshakes_captured > parseInt(document.getElementById('statHave').textContent)) {
+                        addLog('Yeni handshake yakalandı!', 'success');
+                        loadDatabase();
+                    }
+                } catch (e) {
+                    console.error('Status error:', e);
+                }
+            }, 1000);
+        }
+        
+        function stopStatusPolling() {
+            if (statusInterval) {
+                clearInterval(statusInterval);
+                statusInterval = null;
+            }
+        }
+        
+        async function loadDatabase() {
+            try {
+                const [dbRes, statsRes] = await Promise.all([
+                    fetch('/smart-db'),
+                    fetch('/smart-db-stats')
+                ]);
+                
+                const dbData = await dbRes.json();
+                const stats = await statsRes.json();
+                
+                networks = dbData.networks || [];
+                
+                // İstatistikleri güncelle
+                document.getElementById('statTotal').textContent = stats.total_networks;
+                document.getElementById('statHave').textContent = stats.with_handshake;
+                document.getElementById('statMissing').textContent = stats.missing_handshake;
+                document.getElementById('statPMKID').textContent = stats.with_pmkid;
+                document.getElementById('completionRate').textContent = stats.completion_rate.toFixed(1) + '%';
+                
+                // Progress circle
+                const circumference = 226;
+                const offset = circumference - (stats.completion_rate / 100) * circumference;
+                document.getElementById('progressCircle').style.strokeDashoffset = offset;
+                
+                renderNetworks();
+                
+            } catch (e) {
+                addLog('Veritabanı yükleme hatası: ' + e.message, 'error');
+            }
+        }
+        
+        function renderNetworks() {
+            const container = document.getElementById('networkList');
+            
+            let filtered = networks;
+            if (currentFilter === 'missing') {
+                filtered = networks.filter(n => n.status === 'unknown' || n.status === 'failed');
+            } else if (currentFilter === 'have') {
+                filtered = networks.filter(n => n.status === 'have_handshake' || n.status === 'have_pmkid');
+            } else if (currentFilter === 'high') {
+                filtered = networks.filter(n => n.priority > 50);
+            }
+            
+            if (filtered.length === 0) {
+                container.innerHTML = '<div class="empty-state">Ağ bulunamadı</div>';
+                return;
+            }
+            
+            // Önceliğe göre sırala
+            filtered.sort((a, b) => b.priority - a.priority);
+            
+            container.innerHTML = filtered.map(n => {
+                const statusClass = n.status === 'have_handshake' ? 'have-handshake' :
+                                   n.status === 'have_pmkid' ? 'have-handshake' :
+                                   n.status === 'unknown' ? 'missing' : 'pending';
+                
+                const statusText = {
+                    'have_handshake': 'HANDSHAKE VAR',
+                    'have_pmkid': 'PMKID VAR',
+                    'unknown': 'BEKLIYOR',
+                    'failed': 'BAŞARISIZ',
+                    'capturing': 'YAKALANIYOR'
+                }[n.status] || n.status;
+                
+                return `
+                    <div class="network-item ${statusClass}">
+                        <div class="network-info">
+                            <div class="network-ssid">${escapeHtml(n.ssid)}</div>
+                            <div class="network-meta">
+                                ${n.bssid} | Kanal ${n.channel} | RSSI ${n.rssi}dBm | 
+                                Deneme: ${n.attempts} | Öncelik: ${n.priority}
+                            </div>
+                            <div class="priority-bar">
+                                <div class="priority-fill" style="width: ${n.priority}%"></div>
+                            </div>
+                        </div>
+                        <div class="network-status status-${n.status}">${statusText}</div>
+                    </div>
+                `;
+            }).join('');
+        }
+        
+        function filterNetworks(type) {
+            currentFilter = type;
+            document.querySelectorAll('.filter-tab').forEach(tab => tab.classList.remove('active'));
+            event.target.classList.add('active');
+            renderNetworks();
+        }
+        
+        async function clearDatabase() {
+            if (!confirm('TÜM veritabanını silmek istediğinize emin misiniz?')) return;
+            
+            try {
+                await fetch('/smart-db-clear', { method: 'POST' });
+                addLog('Veritabanı temizlendi', 'warning');
+                loadDatabase();
+            } catch (e) {
+                addLog('Temizleme hatası: ' + e.message, 'error');
+            }
+        }
+        
+        function formatTime(seconds) {
+            if (seconds < 60) return seconds + 's';
+            if (seconds < 3600) return Math.floor(seconds / 60) + 'm ' + (seconds % 60) + 's';
+            return Math.floor(seconds / 3600) + 'h ' + Math.floor((seconds % 3600) / 60) + 'm';
+        }
+        
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+        
+        // Başlangıçta yükle
+        loadDatabase();
+        addLog('Sistem hazır', 'success');
+    </script>
+</body>
+</html>

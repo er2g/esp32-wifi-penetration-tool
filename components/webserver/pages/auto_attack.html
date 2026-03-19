@@ -1,0 +1,789 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ESP32 WiFi Penetration Tool - Otomatik Attack</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            min-height: 100vh;
+            color: #eee;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        
+        h1 {
+            text-align: center;
+            color: #00d4ff;
+            margin-bottom: 10px;
+            font-size: 2em;
+        }
+        
+        .subtitle {
+            text-align: center;
+            color: #888;
+            margin-bottom: 30px;
+            font-size: 0.9em;
+        }
+        
+        .warning {
+            background: rgba(255, 193, 7, 0.2);
+            border: 1px solid #ffc107;
+            border-radius: 8px;
+            padding: 15px;
+            margin-bottom: 20px;
+            text-align: center;
+        }
+        
+        .warning-icon {
+            font-size: 1.5em;
+            margin-right: 10px;
+        }
+        
+        .panel {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 20px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        
+        .panel-title {
+            font-size: 1.2em;
+            color: #00d4ff;
+            margin-bottom: 15px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .controls {
+            display: flex;
+            gap: 15px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+        
+        button {
+            background: linear-gradient(135deg, #00d4ff 0%, #0099cc 100%);
+            border: none;
+            padding: 12px 24px;
+            border-radius: 8px;
+            color: #fff;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-size: 1em;
+        }
+        
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 15px rgba(0, 212, 255, 0.4);
+        }
+        
+        button:disabled {
+            background: #555;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+        
+        button.danger {
+            background: linear-gradient(135deg, #ff4757 0%, #cc0033 100%);
+        }
+        
+        button.danger:hover {
+            box-shadow: 0 4px 15px rgba(255, 71, 87, 0.4);
+        }
+        
+        select {
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            padding: 10px 15px;
+            border-radius: 8px;
+            color: #fff;
+            font-size: 1em;
+            min-width: 150px;
+        }
+        
+        select option {
+            background: #1a1a2e;
+        }
+        
+        .progress-container {
+            margin-top: 20px;
+        }
+        
+        .progress-bar {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+            height: 30px;
+            overflow: hidden;
+            position: relative;
+        }
+        
+        .progress-fill {
+            background: linear-gradient(90deg, #00d4ff 0%, #0099cc 100%);
+            height: 100%;
+            width: 0%;
+            transition: width 0.5s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+        }
+        
+        .progress-text {
+            text-align: center;
+            margin-top: 10px;
+            color: #888;
+        }
+        
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 15px;
+            margin-top: 20px;
+        }
+        
+        .stat-card {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 8px;
+            padding: 15px;
+            text-align: center;
+        }
+        
+        .stat-value {
+            font-size: 2em;
+            font-weight: bold;
+            color: #00d4ff;
+        }
+        
+        .stat-label {
+            color: #888;
+            font-size: 0.9em;
+            margin-top: 5px;
+        }
+        
+        .target-list {
+            max-height: 400px;
+            overflow-y: auto;
+        }
+        
+        .target-item {
+            background: rgba(255, 255, 255, 0.03);
+            border-radius: 8px;
+            padding: 15px;
+            margin-bottom: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            transition: all 0.3s;
+        }
+        
+        .target-item:hover {
+            background: rgba(255, 255, 255, 0.08);
+        }
+        
+        .target-info {
+            flex: 1;
+        }
+        
+        .target-ssid {
+            font-weight: bold;
+            color: #fff;
+            margin-bottom: 5px;
+        }
+        
+        .target-details {
+            font-size: 0.85em;
+            color: #888;
+        }
+        
+        .target-status {
+            padding: 5px 12px;
+            border-radius: 15px;
+            font-size: 0.85em;
+            font-weight: bold;
+            text-transform: uppercase;
+        }
+        
+        .status-pending {
+            background: rgba(255, 193, 7, 0.2);
+            color: #ffc107;
+        }
+        
+        .status-capturing {
+            background: rgba(0, 212, 255, 0.2);
+            color: #00d4ff;
+            animation: pulse 1s infinite;
+        }
+        
+        .status-success {
+            background: rgba(0, 255, 136, 0.2);
+            color: #00ff88;
+        }
+        
+        .status-failed, .status-timeout {
+            background: rgba(255, 71, 87, 0.2);
+            color: #ff4757;
+        }
+        
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+        
+        .storage-list {
+            max-height: 300px;
+            overflow-y: auto;
+        }
+        
+        .storage-item {
+            background: rgba(255, 255, 255, 0.03);
+            border-radius: 8px;
+            padding: 12px;
+            margin-bottom: 8px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .storage-name {
+            flex: 1;
+            font-family: monospace;
+        }
+        
+        .storage-size {
+            color: #888;
+            margin-right: 15px;
+        }
+        
+        .storage-actions {
+            display: flex;
+            gap: 10px;
+        }
+        
+        .btn-small {
+            padding: 6px 12px;
+            font-size: 0.85em;
+        }
+        
+        .btn-download {
+            background: linear-gradient(135deg, #00ff88 0%, #00cc66 100%);
+        }
+        
+        .btn-delete {
+            background: linear-gradient(135deg, #ff4757 0%, #cc0033 100%);
+        }
+        
+        .empty-state {
+            text-align: center;
+            padding: 40px;
+            color: #666;
+        }
+        
+        .loading {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid rgba(255, 255, 255, 0.3);
+            border-radius: 50%;
+            border-top-color: #00d4ff;
+            animation: spin 1s ease-in-out infinite;
+        }
+        
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        
+        .log-container {
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 8px;
+            padding: 15px;
+            font-family: 'Courier New', monospace;
+            font-size: 0.85em;
+            max-height: 200px;
+            overflow-y: auto;
+        }
+        
+        .log-entry {
+            margin-bottom: 5px;
+            padding: 3px 0;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+        }
+        
+        .log-time {
+            color: #888;
+            margin-right: 10px;
+        }
+        
+        .log-info { color: #00d4ff; }
+        .log-success { color: #00ff88; }
+        .log-error { color: #ff4757; }
+        .log-warning { color: #ffc107; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔐 ESP32 WiFi Penetration Tool</h1>
+        <p class="subtitle">Otomatik Multi-Target Handshake Capture</p>
+        
+        <div class="warning">
+            <span class="warning-icon">⚠️</span>
+            <strong>Eğitim Amaçlıdır!</strong> Sadece kendi ağlarınızda kullanın. 
+            İzinsiz kullanım yasaktır.
+        </div>
+        
+        <!-- Kontrol Paneli -->
+        <div class="panel">
+            <div class="panel-title">
+                <span>🎮</span> Kontrol Paneli
+            </div>
+            <div class="controls">
+                <button id="btnScan" onclick="scanNetworks()">
+                    🔍 Ağları Tara
+                </button>
+                <select id="attackMethod">
+                    <option value="0">Broadcast Deauth</option>
+                    <option value="1">Rogue AP</option>
+                    <option value="2">Passive (Sadece Dinle)</option>
+                </select>
+                <select id="attackTimeout">
+                    <option value="15">15 saniye</option>
+                    <option value="30" selected>30 saniye</option>
+                    <option value="45">45 saniye</option>
+                    <option value="60">60 saniye</option>
+                </select>
+                <button id="btnStart" onclick="startAutoAttack()" disabled>
+                    ▶️ Başlat
+                </button>
+                <button id="btnStop" class="danger" onclick="stopAutoAttack()" disabled>
+                    ⏹ Durdur
+                </button>
+            </div>
+            
+            <div class="progress-container" id="progressContainer" style="display: none;">
+                <div class="progress-bar">
+                    <div class="progress-fill" id="progressFill">0%</div>
+                </div>
+                <div class="progress-text" id="progressText">
+                    Hazır - Lütfen önce ağları tarayın
+                </div>
+            </div>
+            
+            <div class="stats" id="statsContainer" style="display: none;">
+                <div class="stat-card">
+                    <div class="stat-value" id="statTotal">0</div>
+                    <div class="stat-label">Toplam Hedef</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value" id="statCurrent">0</div>
+                    <div class="stat-label">Mevcut</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value" id="statSuccess">0</div>
+                    <div class="stat-label">Başarılı</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value" id="statFailed">0</div>
+                    <div class="stat-label">Başarısız</div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Hedef Listesi -->
+        <div class="panel">
+            <div class="panel-title">
+                <span>📡</span> Hedef Ağlar
+            </div>
+            <div class="target-list" id="targetList">
+                <div class="empty-state">
+                    Henüz ağ taranmadı. "Ağları Tara" butonuna tıklayın.
+                </div>
+            </div>
+        </div>
+        
+        <!-- Depolama -->
+        <div class="panel">
+            <div class="panel-title">
+                <span>💾</span> Yakalanan Handshake'ler
+                <button class="btn-small btn-delete" onclick="clearAllCaptures()">
+                    🗑 Tümünü Sil
+                </button>
+            </div>
+            <div class="storage-list" id="storageList">
+                <div class="empty-state">
+                    Henüz kaydedilmiş handshake yok.
+                </div>
+            </div>
+        </div>
+        
+        <!-- Log -->
+        <div class="panel">
+            <div class="panel-title">
+                <span>📝</span> Sistem Logu
+            </div>
+            <div class="log-container" id="logContainer">
+                <div class="log-entry">
+                    <span class="log-time">[Sistem]</span>
+                    <span class="log-info">ESP32 WiFi Penetration Tool başlatıldı</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Global değişkenler
+        let isScanning = false;
+        let isAttacking = false;
+        let statusInterval = null;
+        let targets = [];
+        
+        // Log fonksiyonu
+        function addLog(message, type = 'info') {
+            const container = document.getElementById('logContainer');
+            const time = new Date().toLocaleTimeString('tr-TR');
+            const entry = document.createElement('div');
+            entry.className = 'log-entry';
+            entry.innerHTML = `
+                <span class="log-time">[${time}]</span>
+                <span class="log-${type}">${message}</span>
+            `;
+            container.appendChild(entry);
+            container.scrollTop = container.scrollHeight;
+        }
+        
+        // Ağları tara
+        async function scanNetworks() {
+            if (isScanning) return;
+            
+            isScanning = true;
+            document.getElementById('btnScan').disabled = true;
+            document.getElementById('btnScan').innerHTML = '<span class="loading"></span> Tarıyor...';
+            
+            addLog('Ağ taraması başlatılıyor...', 'info');
+            
+            try {
+                const response = await fetch('/auto-scan');
+                const data = await response.json();
+                
+                addLog(`${data.count} adet hedef ağ bulundu`, 'success');
+                
+                if (data.count > 0) {
+                    document.getElementById('btnStart').disabled = false;
+                    await loadTargets();
+                } else {
+                    document.getElementById('targetList').innerHTML = `
+                        <div class="empty-state">
+                            WPA/WPA2 ağ bulunamadı.
+                        </div>
+                    `;
+                }
+            } catch (error) {
+                addLog('Tarama hatası: ' + error.message, 'error');
+            }
+            
+            isScanning = false;
+            document.getElementById('btnScan').disabled = false;
+            document.getElementById('btnScan').innerHTML = '🔍 Ağları Tara';
+        }
+        
+        // Hedefleri yükle
+        async function loadTargets() {
+            try {
+                const response = await fetch('/auto-results');
+                const data = await response.json();
+                targets = data.targets || [];
+                
+                renderTargets();
+                updateStats();
+            } catch (error) {
+                addLog('Hedef yükleme hatası: ' + error.message, 'error');
+            }
+        }
+        
+        // Hedefleri render et
+        function renderTargets() {
+            const container = document.getElementById('targetList');
+            
+            if (targets.length === 0) {
+                container.innerHTML = `
+                    <div class="empty-state">
+                        Henüz ağ taranmadı.
+                    </div>
+                `;
+                return;
+            }
+            
+            container.innerHTML = targets.map((target, index) => `
+                <div class="target-item">
+                    <div class="target-info">
+                        <div class="target-ssid">${escapeHtml(target.ssid)}</div>
+                        <div class="target-details">
+                            BSSID: ${target.bssid} | 
+                            Kanal: ${target.channel} | 
+                            Sinyal: ${target.rssi} dBm
+                        </div>
+                    </div>
+                    <div class="target-status status-${target.status}">
+                        ${getStatusText(target.status)}
+                    </div>
+                </div>
+            `).join('');
+        }
+        
+        // Durum metni
+        function getStatusText(status) {
+            const statusMap = {
+                'pending': 'Bekliyor',
+                'capturing': 'Yakalanıyor...',
+                'success': 'Başarılı',
+                'failed': 'Başarısız',
+                'timeout': 'Zaman Aşımı'
+            };
+            return statusMap[status] || status;
+        }
+        
+        // HTML escape
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+        
+        // İstatistikleri güncelle
+        function updateStats() {
+            const total = targets.length;
+            const success = targets.filter(t => t.status === 'success').length;
+            const failed = targets.filter(t => t.status === 'failed' || t.status === 'timeout').length;
+            const current = targets.filter(t => t.status === 'capturing').length;
+            
+            document.getElementById('statTotal').textContent = total;
+            document.getElementById('statCurrent').textContent = current;
+            document.getElementById('statSuccess').textContent = success;
+            document.getElementById('statFailed').textContent = failed;
+            
+            document.getElementById('statsContainer').style.display = total > 0 ? 'grid' : 'none';
+        }
+        
+        // Otomatik attack başlat
+        async function startAutoAttack() {
+            if (isAttacking) return;
+            
+            const method = document.getElementById('attackMethod').value;
+            const timeout = document.getElementById('attackTimeout').value;
+            
+            isAttacking = true;
+            document.getElementById('btnStart').disabled = true;
+            document.getElementById('btnStop').disabled = false;
+            document.getElementById('progressContainer').style.display = 'block';
+            
+            addLog(`Otomatik attack başlatılıyor... (Metod: ${method}, Timeout: ${timeout}s)`, 'info');
+            
+            try {
+                const response = await fetch('/auto-start', {
+                    method: 'POST',
+                    body: `${method},${timeout}`
+                });
+                const data = await response.json();
+                
+                if (data.status === 'started') {
+                    addLog('Attack başlatıldı!', 'success');
+                    startStatusPolling();
+                } else {
+                    addLog('Attack başlatılamadı!', 'error');
+                    isAttacking = false;
+                    document.getElementById('btnStart').disabled = false;
+                    document.getElementById('btnStop').disabled = true;
+                }
+            } catch (error) {
+                addLog('Attack başlatma hatası: ' + error.message, 'error');
+                isAttacking = false;
+                document.getElementById('btnStart').disabled = false;
+                document.getElementById('btnStop').disabled = true;
+            }
+        }
+        
+        // Otomatik attack durdur
+        async function stopAutoAttack() {
+            if (!isAttacking) return;
+            
+            addLog('Attack durduruluyor...', 'warning');
+            
+            try {
+                await fetch('/auto-stop', { method: 'POST' });
+                addLog('Attack durduruldu', 'info');
+            } catch (error) {
+                addLog('Durdurma hatası: ' + error.message, 'error');
+            }
+            
+            isAttacking = false;
+            stopStatusPolling();
+            
+            document.getElementById('btnStart').disabled = false;
+            document.getElementById('btnStop').disabled = true;
+            
+            // Sonuçları yükle
+            await loadTargets();
+            await loadStorageList();
+        }
+        
+        // Durum polling'i başlat
+        function startStatusPolling() {
+            statusInterval = setInterval(async () => {
+                try {
+                    const response = await fetch('/auto-status');
+                    const data = await response.json();
+                    
+                    // Progress bar güncelle
+                    document.getElementById('progressFill').style.width = data.progress + '%';
+                    document.getElementById('progressFill').textContent = data.progress + '%';
+                    document.getElementById('progressText').textContent = 
+                        `${data.current}/${data.total} - ${data.state}`;
+                    
+                    // İstatistikleri güncelle
+                    document.getElementById('statSuccess').textContent = data.success;
+                    document.getElementById('statFailed').textContent = data.failed;
+                    
+                    // Hedef listesini güncelle
+                    await loadTargets();
+                    
+                    // Tamamlandı mı kontrol et
+                    if (data.state === 'complete' || data.state === 'idle') {
+                        addLog('Attack tamamlandı!', 'success');
+                        stopAutoAttack();
+                    }
+                } catch (error) {
+                    console.error('Status polling error:', error);
+                }
+            }, 1000);
+        }
+        
+        // Durum polling'i durdur
+        function stopStatusPolling() {
+            if (statusInterval) {
+                clearInterval(statusInterval);
+                statusInterval = null;
+            }
+        }
+        
+        // Depolama listesini yükle
+        async function loadStorageList() {
+            try {
+                const response = await fetch('/storage-list');
+                const data = await response.json();
+                
+                const container = document.getElementById('storageList');
+                
+                if (data.files.length === 0) {
+                    container.innerHTML = `
+                        <div class="empty-state">
+                            Henüz kaydedilmiş handshake yok.
+                        </div>
+                    `;
+                    return;
+                }
+                
+                container.innerHTML = data.files.map(file => `
+                    <div class="storage-item">
+                        <div class="storage-name">${escapeHtml(file.name)}</div>
+                        <div class="storage-size">${formatBytes(file.size)}</div>
+                        <div class="storage-actions">
+                            <button class="btn-small btn-download" 
+                                    onclick="downloadFile('${encodeURIComponent(file.name)}')">
+                                ⬇️ İndir
+                            </button>
+                            <button class="btn-small btn-delete" 
+                                    onclick="deleteFile('${encodeURIComponent(file.name)}')">
+                                🗑 Sil
+                            </button>
+                        </div>
+                    </div>
+                `).join('');
+            } catch (error) {
+                addLog('Depolama listesi hatası: ' + error.message, 'error');
+            }
+        }
+        
+        // Dosya indir
+        function downloadFile(filename) {
+            const decoded = decodeURIComponent(filename);
+            window.location.href = `/storage-download?file=${encodeURIComponent(decoded)}`;
+            addLog(`İndiriliyor: ${decoded}`, 'info');
+        }
+        
+        // Dosya sil
+        async function deleteFile(filename) {
+            const decoded = decodeURIComponent(filename);
+            
+            if (!confirm(`'${decoded}' dosyasını silmek istediğinize emin misiniz?`)) {
+                return;
+            }
+            
+            try {
+                const response = await fetch('/storage-delete', {
+                    method: 'POST',
+                    body: decoded
+                });
+                const data = await response.json();
+                
+                if (data.status === 'deleted') {
+                    addLog(`Silindi: ${decoded}`, 'success');
+                    await loadStorageList();
+                } else {
+                    addLog(`Silinemedi: ${decoded}`, 'error');
+                }
+            } catch (error) {
+                addLog('Silme hatası: ' + error.message, 'error');
+            }
+        }
+        
+        // Tüm capture'ları temizle
+        async function clearAllCaptures() {
+            if (!confirm('Tüm yakalanan handshake\'leri silmek istediğinize emin misiniz?')) {
+                return;
+            }
+            
+            try {
+                const response = await fetch('/storage-clear', { method: 'POST' });
+                const data = await response.json();
+                
+                if (data.status === 'cleared') {
+                    addLog('Tüm capture\'lar silindi', 'success');
+                    await loadStorageList();
+                }
+            } catch (error) {
+                addLog('Temizleme hatası: ' + error.message, 'error');
+            }
+        }
+        
+        // Byte formatı
+        function formatBytes(bytes) {
+            if (bytes === 0) return '0 B';
+            const k = 1024;
+            const sizes = ['B', 'KB', 'MB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+        }
+        
+        // Sayfa yüklendiğinde
+        document.addEventListener('DOMContentLoaded', () => {
+            loadStorageList();
+            addLog('Sistem hazır', 'success');
+        });
+    </script>
+</body>
+</html>

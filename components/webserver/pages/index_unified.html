@@ -1,0 +1,576 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>NetHawk - WiFi Penetration Tool</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Segoe UI',system-ui,sans-serif;background:#0d1117;color:#c9d1d9;min-height:100vh}
+a{color:#58a6ff;text-decoration:none}
+
+/* NAV */
+.nav{background:#161b22;border-bottom:1px solid #30363d;padding:0 20px;display:flex;align-items:center;gap:20px;position:sticky;top:0;z-index:100}
+.nav-brand{font-size:1.3em;font-weight:bold;color:#58a6ff;padding:12px 0;white-space:nowrap}
+.nav-tabs{display:flex;gap:0}
+.nav-tab{padding:14px 18px;cursor:pointer;color:#8b949e;font-weight:500;border-bottom:2px solid transparent;transition:all .2s}
+.nav-tab:hover{color:#c9d1d9;background:rgba(255,255,255,.04)}
+.nav-tab.active{color:#58a6ff;border-bottom-color:#58a6ff}
+.nav-status{margin-left:auto;display:flex;align-items:center;gap:8px;font-size:.85em}
+.dot{width:8px;height:8px;border-radius:50%;display:inline-block}
+.dot-green{background:#3fb950}.dot-yellow{background:#d29922}.dot-red{background:#f85149}
+
+/* LAYOUT */
+.page{display:none;padding:20px;max-width:1300px;margin:0 auto}
+.page.active{display:block}
+.grid{display:grid;gap:16px;margin-bottom:16px}
+.grid-2{grid-template-columns:1fr 1fr}
+.grid-3{grid-template-columns:1fr 1fr 1fr}
+.grid-4{grid-template-columns:1fr 1fr 1fr 1fr}
+@media(max-width:768px){.grid-2,.grid-3,.grid-4{grid-template-columns:1fr}}
+
+/* CARDS */
+.card{background:#161b22;border:1px solid #30363d;border-radius:8px;padding:16px}
+.card-title{font-size:.9em;color:#8b949e;margin-bottom:12px;display:flex;align-items:center;justify-content:space-between}
+.card-title span{display:flex;align-items:center;gap:6px}
+
+/* STATS */
+.stat{text-align:center;padding:20px 12px}
+.stat-val{font-size:2em;font-weight:bold;color:#58a6ff}
+.stat-val.green{color:#3fb950}.stat-val.red{color:#f85149}.stat-val.yellow{color:#d29922}
+.stat-lbl{font-size:.8em;color:#8b949e;margin-top:4px}
+
+/* BUTTONS */
+.btn{padding:8px 16px;border:none;border-radius:6px;font-weight:600;cursor:pointer;font-size:.85em;transition:all .15s;display:inline-flex;align-items:center;gap:6px}
+.btn:hover{filter:brightness(1.15)}
+.btn:disabled{opacity:.4;cursor:not-allowed;filter:none}
+.btn-blue{background:#238636;color:#fff}
+.btn-red{background:#da3633;color:#fff}
+.btn-gray{background:#30363d;color:#c9d1d9}
+.btn-sm{padding:5px 10px;font-size:.8em}
+
+/* SELECT */
+select{background:#0d1117;border:1px solid #30363d;color:#c9d1d9;padding:8px 12px;border-radius:6px;font-size:.85em}
+select option{background:#161b22}
+
+/* TABLE */
+.tbl{width:100%;border-collapse:collapse}
+.tbl th{text-align:left;padding:8px 12px;font-size:.8em;color:#8b949e;border-bottom:1px solid #30363d;font-weight:500}
+.tbl td{padding:10px 12px;border-bottom:1px solid #21262d;font-size:.9em}
+.tbl tr:hover td{background:rgba(255,255,255,.02)}
+
+/* BADGES */
+.badge{display:inline-block;padding:3px 10px;border-radius:20px;font-size:.75em;font-weight:600;text-transform:uppercase}
+.badge-green{background:rgba(63,185,80,.15);color:#3fb950}
+.badge-blue{background:rgba(88,166,255,.15);color:#58a6ff}
+.badge-red{background:rgba(248,81,73,.15);color:#f85149}
+.badge-yellow{background:rgba(210,153,34,.15);color:#d29922}
+.badge-gray{background:rgba(139,148,158,.15);color:#8b949e}
+.badge-pulse{animation:pulse 1.5s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.5}}
+
+/* PROGRESS */
+.progress{background:#21262d;border-radius:6px;height:8px;overflow:hidden}
+.progress-bar{height:100%;background:linear-gradient(90deg,#238636,#3fb950);transition:width .5s;border-radius:6px}
+
+/* LOG */
+.log{background:#0d1117;border:1px solid #30363d;border-radius:6px;padding:12px;font-family:'Cascadia Code','Fira Code',monospace;font-size:.8em;max-height:200px;overflow-y:auto;line-height:1.6}
+.log-i{color:#58a6ff}.log-s{color:#3fb950}.log-e{color:#f85149}.log-w{color:#d29922}
+.log-t{color:#484f58;margin-right:8px}
+
+/* CONTROLS ROW */
+.ctrl-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:16px}
+
+/* EMPTY */
+.empty{text-align:center;padding:40px;color:#484f58}
+
+/* SCROLLBAR */
+::-webkit-scrollbar{width:6px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:#30363d;border-radius:3px}
+::-webkit-scrollbar-thumb:hover{background:#484f58}
+
+/* SIGNAL BARS */
+.signal{display:inline-flex;align-items:flex-end;gap:1px;height:14px}
+.signal i{display:block;width:3px;background:#30363d;border-radius:1px}
+.signal i.on{background:#3fb950}
+.signal-1 i:nth-child(1){height:4px}.signal-1 i:nth-child(2){height:7px}.signal-1 i:nth-child(3){height:10px}.signal-1 i:nth-child(4){height:14px}
+</style>
+</head>
+<body>
+
+<nav class="nav">
+  <div class="nav-brand">NetHawk</div>
+  <div class="nav-tabs">
+    <div class="nav-tab active" onclick="showPage('dash')">Dashboard</div>
+    <div class="nav-tab" onclick="showPage('auto')">Auto Attack</div>
+    <div class="nav-tab" onclick="showPage('monitor')">Smart Monitor</div>
+    <div class="nav-tab" onclick="showPage('storage')">Storage</div>
+  </div>
+  <div class="nav-status">
+    <span class="dot dot-green" id="connDot"></span>
+    <span id="connText">Connected</span>
+  </div>
+</nav>
+
+<!-- ==================== DASHBOARD ==================== -->
+<div id="pg-dash" class="page active">
+  <div class="grid grid-4" style="margin-bottom:16px">
+    <div class="card stat"><div class="stat-val" id="dTotal">-</div><div class="stat-lbl">Networks Found</div></div>
+    <div class="card stat"><div class="stat-val green" id="dCaptured">-</div><div class="stat-lbl">Handshakes</div></div>
+    <div class="card stat"><div class="stat-val yellow" id="dPkts">-</div><div class="stat-lbl">Packets</div></div>
+    <div class="card stat"><div class="stat-val" id="dFiles">-</div><div class="stat-lbl">Saved Files</div></div>
+  </div>
+  <div class="grid grid-2">
+    <div class="card">
+      <div class="card-title"><span>Device Info</span></div>
+      <table class="tbl">
+        <tr><td style="color:#8b949e;width:40%">Device</td><td id="dDevice">-</td></tr>
+        <tr><td style="color:#8b949e">Mode</td><td id="dMode">-</td></tr>
+        <tr><td style="color:#8b949e">Status</td><td id="dRunning">-</td></tr>
+        <tr><td style="color:#8b949e">Free Heap</td><td id="dHeap">-</td></tr>
+      </table>
+    </div>
+    <div class="card">
+      <div class="card-title"><span>Quick Actions</span></div>
+      <div style="display:grid;gap:10px;padding:10px 0">
+        <button class="btn btn-blue" onclick="showPage('auto');scanNetworks()" style="width:100%;justify-content:center">Scan & Attack Networks</button>
+        <button class="btn btn-blue" onclick="showPage('monitor');startMonitor()" style="width:100%;justify-content:center">Start Smart Monitor</button>
+        <button class="btn btn-gray" onclick="showPage('storage');loadStorageList()" style="width:100%;justify-content:center">View Captures</button>
+        <button class="btn btn-red" onclick="resetDevice()" style="width:100%;justify-content:center">Reset Device</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== AUTO ATTACK ==================== -->
+<div id="pg-auto" class="page">
+  <div class="ctrl-row">
+    <button class="btn btn-blue" id="btnScan" onclick="scanNetworks()">Scan Networks</button>
+    <select id="selMethod">
+      <option value="0">Broadcast Deauth</option>
+      <option value="1">Rogue AP</option>
+      <option value="2">Passive Listen</option>
+    </select>
+    <select id="selTimeout">
+      <option value="15">15s timeout</option>
+      <option value="30" selected>30s timeout</option>
+      <option value="45">45s timeout</option>
+      <option value="60">60s timeout</option>
+    </select>
+    <button class="btn btn-blue" id="btnAutoStart" onclick="startAutoAttack()" disabled>Start Attack</button>
+    <button class="btn btn-red" id="btnAutoStop" onclick="stopAutoAttack()" disabled>Stop</button>
+  </div>
+
+  <div class="grid grid-4" style="margin-bottom:16px">
+    <div class="card stat"><div class="stat-val" id="aTotal">0</div><div class="stat-lbl">Targets</div></div>
+    <div class="card stat"><div class="stat-val" id="aCurrent">-</div><div class="stat-lbl">Current</div></div>
+    <div class="card stat"><div class="stat-val green" id="aSuccess">0</div><div class="stat-lbl">Success</div></div>
+    <div class="card stat"><div class="stat-val red" id="aFailed">0</div><div class="stat-lbl">Failed</div></div>
+  </div>
+
+  <div id="autoProgress" style="display:none;margin-bottom:16px">
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;margin-bottom:8px">
+        <span id="autoProgressText">Waiting...</span>
+        <span id="autoProgressPct">0%</span>
+      </div>
+      <div class="progress"><div class="progress-bar" id="autoProgressBar" style="width:0"></div></div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-bottom:16px">
+    <div class="card-title"><span>Target Networks</span><span id="targetCount" style="color:#58a6ff"></span></div>
+    <div id="targetList" style="max-height:400px;overflow-y:auto">
+      <div class="empty">Click "Scan Networks" to discover targets</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title"><span>Attack Log</span></div>
+    <div class="log" id="autoLog"><span class="log-t">[sys]</span> <span class="log-i">Ready</span></div>
+  </div>
+</div>
+
+<!-- ==================== SMART MONITOR ==================== -->
+<div id="pg-monitor" class="page">
+  <div class="ctrl-row">
+    <button class="btn btn-blue" id="btnMonStart" onclick="startMonitor()">Start Monitor</button>
+    <button class="btn btn-red" id="btnMonStop" onclick="stopMonitor()" disabled>Stop</button>
+    <button class="btn btn-gray" onclick="loadMonitorDB()">Refresh DB</button>
+    <span id="monStatus" class="badge badge-gray">Idle</span>
+  </div>
+
+  <div class="grid grid-4" style="margin-bottom:16px">
+    <div class="card stat"><div class="stat-val" id="mTotal">0</div><div class="stat-lbl">Networks</div></div>
+    <div class="card stat"><div class="stat-val green" id="mHave">0</div><div class="stat-lbl">With Handshake</div></div>
+    <div class="card stat"><div class="stat-val red" id="mMissing">0</div><div class="stat-lbl">Missing</div></div>
+    <div class="card stat"><div class="stat-val yellow" id="mPmkid">0</div><div class="stat-lbl">PMKID</div></div>
+  </div>
+
+  <div class="grid grid-2" style="margin-bottom:16px">
+    <div class="card">
+      <div class="card-title"><span>Monitor Status</span></div>
+      <table class="tbl">
+        <tr><td style="color:#8b949e;width:40%">State</td><td id="msState">-</td></tr>
+        <tr><td style="color:#8b949e">Channel</td><td id="msChannel">-</td></tr>
+        <tr><td style="color:#8b949e">Networks Found</td><td id="msNetworks">0</td></tr>
+        <tr><td style="color:#8b949e">Handshakes</td><td id="msHandshakes">0</td></tr>
+        <tr><td style="color:#8b949e">Uptime</td><td id="msUptime">-</td></tr>
+      </table>
+    </div>
+    <div class="card">
+      <div class="card-title"><span>Completion</span></div>
+      <div style="text-align:center;padding:20px">
+        <div style="font-size:3em;font-weight:bold;color:#58a6ff" id="mRate">0%</div>
+        <div style="margin-top:10px"><div class="progress" style="height:12px"><div class="progress-bar" id="mProgressBar" style="width:0"></div></div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-bottom:16px">
+    <div class="card-title">
+      <span>Network Database</span>
+      <div style="display:flex;gap:6px">
+        <button class="btn btn-sm btn-gray" onclick="filterMon('all')">All</button>
+        <button class="btn btn-sm btn-gray" onclick="filterMon('missing')">Missing</button>
+        <button class="btn btn-sm btn-gray" onclick="filterMon('have')">Have</button>
+        <button class="btn btn-sm btn-red" onclick="clearMonDB()">Clear DB</button>
+      </div>
+    </div>
+    <div id="monNetworkList" style="max-height:400px;overflow-y:auto">
+      <div class="empty">Start monitor to discover networks</div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== STORAGE ==================== -->
+<div id="pg-storage" class="page">
+  <div class="ctrl-row">
+    <button class="btn btn-gray" onclick="loadStorageList()">Refresh</button>
+    <button class="btn btn-red" onclick="clearAllStorage()">Clear All Files</button>
+    <span id="storageInfo" style="color:#8b949e;font-size:.85em"></span>
+  </div>
+
+  <div class="card">
+    <div class="card-title"><span>Captured Files</span><span id="fileCount" style="color:#58a6ff"></span></div>
+    <div id="storageFileList">
+      <div class="empty">No captured files yet</div>
+    </div>
+  </div>
+</div>
+
+<script>
+// === GLOBALS ===
+let autoTargets=[], monNetworks=[], monFilter='all';
+let autoPolling=null, monPolling=null, dashPolling=null;
+
+// === NAVIGATION ===
+function showPage(id){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nav-tab').forEach(t=>t.classList.remove('active'));
+  document.getElementById('pg-'+id).classList.add('active');
+  document.querySelectorAll('.nav-tab')[['dash','auto','monitor','storage'].indexOf(id)].classList.add('active');
+  if(id==='storage')loadStorageList();
+  if(id==='dash')refreshDash();
+}
+
+// === UTILS ===
+function esc(t){let d=document.createElement('div');d.textContent=t;return d.innerHTML}
+function fmtBytes(b){if(!b)return'0 B';const k=1024,s=['B','KB','MB'];const i=Math.floor(Math.log(b)/Math.log(k));return(b/Math.pow(k,i)).toFixed(1)+' '+s[i]}
+function fmtTime(s){if(s<60)return s+'s';if(s<3600)return Math.floor(s/60)+'m '+s%60+'s';return Math.floor(s/3600)+'h '+Math.floor(s%3600/60)+'m'}
+function ts(){return new Date().toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit',second:'2-digit'})}
+function signalBars(rssi){let n=rssi>-50?4:rssi>-65?3:rssi>-75?2:1;return`<span class="signal signal-1">${[1,2,3,4].map(i=>`<i style="height:${i*3.5}px" class="${i<=n?'on':''}"></i>`).join('')}</span> ${rssi}dBm`}
+function log(el,msg,type='i'){const c=document.getElementById(el);c.innerHTML+=`<div><span class="log-t">[${ts()}]</span><span class="log-${type}">${msg}</span></div>`;c.scrollTop=c.scrollHeight}
+
+async function api(url,opts){
+  try{
+    const r=await fetch(url,opts);
+    if(!r.ok)throw new Error(r.status);
+    return await r.json();
+  }catch(e){
+    console.error('API:',url,e);
+    return null;
+  }
+}
+
+// === DASHBOARD ===
+async function refreshDash(){
+  const s=await api('/status');
+  if(!s)return;
+  document.getElementById('dDevice').textContent=s.device||'ESP32-S3';
+  const modes=['Idle','Scan','Attack','Deauth','Handshake','PMKID','DoS','Auto','Monitor'];
+  document.getElementById('dMode').textContent=modes[s.mode]||'Unknown';
+  document.getElementById('dRunning').innerHTML=s.running?'<span class="badge badge-green badge-pulse">Running</span>':'<span class="badge badge-gray">Idle</span>';
+  document.getElementById('dPkts').textContent=s.packets_captured||0;
+
+  const st=await api('/storage-list');
+  if(st){
+    document.getElementById('dFiles').textContent=st.files?st.files.length:0;
+    document.getElementById('dTotal').textContent=s.scan_count||0;
+  }
+}
+
+function startDashPolling(){if(!dashPolling)dashPolling=setInterval(refreshDash,3000)}
+function stopDashPolling(){if(dashPolling){clearInterval(dashPolling);dashPolling=null}}
+
+// === AUTO ATTACK ===
+async function scanNetworks(){
+  const btn=document.getElementById('btnScan');
+  btn.disabled=true;btn.textContent='Scanning...';
+  log('autoLog','Starting network scan...','i');
+
+  const d=await api('/auto-scan');
+  btn.disabled=false;btn.textContent='Scan Networks';
+
+  if(d&&d.count>0){
+    log('autoLog',d.count+' targets found','s');
+    document.getElementById('btnAutoStart').disabled=false;
+    await loadAutoTargets();
+  }else{
+    log('autoLog','No WPA/WPA2 networks found','w');
+    document.getElementById('targetList').innerHTML='<div class="empty">No targets found</div>';
+  }
+}
+
+async function loadAutoTargets(){
+  const d=await api('/auto-results');
+  if(!d)return;
+  autoTargets=d.targets||[];
+  renderAutoTargets();
+  document.getElementById('aTotal').textContent=autoTargets.length;
+  document.getElementById('targetCount').textContent=autoTargets.length+' networks';
+}
+
+function renderAutoTargets(){
+  const c=document.getElementById('targetList');
+  if(!autoTargets.length){c.innerHTML='<div class="empty">No targets</div>';return}
+  c.innerHTML=`<table class="tbl"><thead><tr><th>SSID</th><th>BSSID</th><th>Ch</th><th>Signal</th><th>Status</th><th>Action</th></tr></thead><tbody>`+
+    autoTargets.map((t,i)=>{
+      const badges={pending:'badge-yellow',capturing:'badge-blue badge-pulse',success:'badge-green',failed:'badge-red',timeout:'badge-red'};
+      const labels={pending:'Pending',capturing:'Capturing...',success:'Success',failed:'Failed',timeout:'Timeout'};
+      const atkBtn=t.status==='success'?'<span class="badge badge-green">Done</span>':`<button class="btn btn-blue btn-sm" onclick="singleAttack(${i})">Attack</button>`;
+      return`<tr><td><strong>${esc(t.ssid||'Hidden')}</strong></td><td style="font-family:monospace;font-size:.8em;color:#8b949e">${t.bssid}</td><td>${t.channel}</td><td>${signalBars(t.rssi)}</td><td><span class="badge ${badges[t.status]||'badge-gray'}">${labels[t.status]||t.status}</span></td><td>${atkBtn}</td></tr>`
+    }).join('')+`</tbody></table>`;
+}
+
+async function singleAttack(idx){
+  const method=document.getElementById('selMethod').value;
+  const timeout=document.getElementById('selTimeout').value;
+  const t=autoTargets[idx];
+  log('autoLog',`Attacking: ${t.ssid} (Ch:${t.channel})...`,'i');
+  const d=await api('/auto-single',{method:'POST',body:idx+','+method+','+timeout});
+  if(d&&d.status==='started'){
+    log('autoLog',`Single attack started on ${t.ssid}!`,'s');
+    document.getElementById('btnAutoStart').disabled=true;
+    document.getElementById('btnAutoStop').disabled=false;
+    autoPolling=setInterval(pollAutoStatus,1500);
+  }else{
+    log('autoLog','Failed to start single attack','e');
+  }
+}
+
+async function startAutoAttack(){
+  const method=document.getElementById('selMethod').value;
+  const timeout=document.getElementById('selTimeout').value;
+  log('autoLog',`Starting attack (method:${method}, timeout:${timeout}s)...`,'i');
+
+  const d=await api('/auto-start',{method:'POST',body:method+','+timeout});
+  if(d&&d.status==='started'){
+    log('autoLog','Attack started!','s');
+    document.getElementById('btnAutoStart').disabled=true;
+    document.getElementById('btnAutoStop').disabled=false;
+    document.getElementById('autoProgress').style.display='block';
+    autoPolling=setInterval(pollAutoStatus,1500);
+  }else{
+    log('autoLog','Failed to start attack','e');
+  }
+}
+
+async function stopAutoAttack(){
+  await api('/auto-stop',{method:'POST'});
+  log('autoLog','Attack stopped','w');
+  if(autoPolling){clearInterval(autoPolling);autoPolling=null}
+  document.getElementById('btnAutoStart').disabled=false;
+  document.getElementById('btnAutoStop').disabled=true;
+  await loadAutoTargets();
+}
+
+async function pollAutoStatus(){
+  const d=await api('/auto-status');
+  if(!d)return;
+
+  document.getElementById('autoProgressBar').style.width=d.progress+'%';
+  document.getElementById('autoProgressPct').textContent=d.progress+'%';
+  document.getElementById('autoProgressText').textContent=`${d.current+1}/${d.total} - ${d.state}`;
+  document.getElementById('aSuccess').textContent=d.success;
+  document.getElementById('aFailed').textContent=d.failed;
+  document.getElementById('aCurrent').textContent=d.current+1;
+  await loadAutoTargets();
+
+  if(d.state==='complete'||d.state==='idle'){
+    log('autoLog','Attack complete! Success:'+d.success+' Failed:'+d.failed,'s');
+    if(autoPolling){clearInterval(autoPolling);autoPolling=null}
+    document.getElementById('btnAutoStart').disabled=false;
+    document.getElementById('btnAutoStop').disabled=true;
+  }
+}
+
+// === SMART MONITOR ===
+async function startMonitor(){
+  const d=await api('/smart-start',{method:'POST',body:'1'});
+  if(d&&d.status==='started'){
+    document.getElementById('btnMonStart').disabled=true;
+    document.getElementById('btnMonStop').disabled=false;
+    document.getElementById('monStatus').className='badge badge-green badge-pulse';
+    document.getElementById('monStatus').textContent='Running';
+    monPolling=setInterval(pollMonitorStatus,2000);
+  }
+}
+
+async function stopMonitor(){
+  await api('/smart-stop',{method:'POST'});
+  document.getElementById('btnMonStart').disabled=false;
+  document.getElementById('btnMonStop').disabled=true;
+  document.getElementById('monStatus').className='badge badge-gray';
+  document.getElementById('monStatus').textContent='Idle';
+  if(monPolling){clearInterval(monPolling);monPolling=null}
+}
+
+async function pollMonitorStatus(){
+  const d=await api('/smart-status');
+  if(!d)return;
+  document.getElementById('msState').textContent=d.state||'-';
+  document.getElementById('msChannel').textContent=d.current_channel||'-';
+  document.getElementById('msNetworks').textContent=d.networks_found||0;
+  document.getElementById('msHandshakes').textContent=d.handshakes_captured||0;
+  document.getElementById('msUptime').textContent=fmtTime(d.uptime_seconds||0);
+
+  const prev=parseInt(document.getElementById('mHave').textContent);
+  if((d.handshakes_captured||0)>prev)loadMonitorDB();
+}
+
+async function loadMonitorDB(){
+  const[db,stats]=await Promise.all([api('/smart-db'),api('/smart-db-stats')]);
+  if(stats){
+    document.getElementById('mTotal').textContent=stats.total_networks;
+    document.getElementById('mHave').textContent=stats.with_handshake;
+    document.getElementById('mMissing').textContent=stats.missing_handshake;
+    document.getElementById('mPmkid').textContent=stats.with_pmkid;
+    const rate=stats.completion_rate||0;
+    document.getElementById('mRate').textContent=rate.toFixed(1)+'%';
+    document.getElementById('mProgressBar').style.width=rate+'%';
+  }
+  if(db){
+    monNetworks=db.networks||[];
+    renderMonNetworks();
+  }
+}
+
+function renderMonNetworks(){
+  const c=document.getElementById('monNetworkList');
+  let list=monNetworks;
+  if(monFilter==='missing')list=list.filter(n=>n.status==='unknown'||n.status==='failed');
+  else if(monFilter==='have')list=list.filter(n=>n.status==='have_handshake'||n.status==='have_pmkid');
+
+  if(!list.length){c.innerHTML='<div class="empty">No networks found</div>';return}
+  list.sort((a,b)=>(b.priority||0)-(a.priority||0));
+
+  c.innerHTML=`<table class="tbl"><thead><tr><th>SSID</th><th>BSSID</th><th>Ch</th><th>Signal</th><th>Priority</th><th>Status</th></tr></thead><tbody>`+
+    list.map(n=>{
+      const st={have_handshake:'badge-green',have_pmkid:'badge-blue',unknown:'badge-yellow',failed:'badge-red',capturing:'badge-blue badge-pulse'};
+      const lb={have_handshake:'Handshake',have_pmkid:'PMKID',unknown:'Pending',failed:'Failed',capturing:'Capturing'};
+      return`<tr><td><strong>${esc(n.ssid||'Hidden')}</strong></td><td style="font-family:monospace;font-size:.8em;color:#8b949e">${n.bssid}</td><td>${n.channel}</td><td>${signalBars(n.rssi)}</td><td><div class="progress" style="width:60px;display:inline-block;vertical-align:middle"><div class="progress-bar" style="width:${n.priority||0}%"></div></div> ${n.priority||0}</td><td><span class="badge ${st[n.status]||'badge-gray'}">${lb[n.status]||n.status}</span></td></tr>`
+    }).join('')+`</tbody></table>`;
+}
+
+function filterMon(f){monFilter=f;renderMonNetworks()}
+async function clearMonDB(){if(!confirm('Clear entire network database?'))return;await api('/smart-db-clear',{method:'POST'});loadMonitorDB()}
+
+// === STORAGE ===
+async function loadStorageList(){
+  const d=await api('/storage-list');
+  if(!d)return;
+  const c=document.getElementById('storageFileList');
+  const files=d.files||[];
+  document.getElementById('fileCount').textContent=files.length+' files';
+  document.getElementById('storageInfo').textContent=`${d.type||'SPIFFS'} - Used: ${fmtBytes(d.used)} / ${fmtBytes(d.total)}`;
+  document.getElementById('dFiles').textContent=files.length;
+
+  if(!files.length){c.innerHTML='<div class="empty">No captured files yet</div>';return}
+  c.innerHTML=`<table class="tbl"><thead><tr><th>Filename</th><th>Size</th><th>Actions</th></tr></thead><tbody>`+
+    files.map(f=>`<tr><td style="font-family:monospace">${esc(f.name)}</td><td>${fmtBytes(f.size)}</td><td><button class="btn btn-sm btn-blue" onclick="dlFile('${esc(f.name)}')">Download</button> <button class="btn btn-sm btn-red" onclick="delFile('${esc(f.name)}')">Delete</button></td></tr>`).join('')+
+    `</tbody></table>`;
+}
+
+function dlFile(name){window.location.href='/storage-download?file='+encodeURIComponent(name)}
+async function delFile(name){if(!confirm('Delete '+name+'?'))return;await api('/storage-delete',{method:'POST',body:name});loadStorageList()}
+async function clearAllStorage(){if(!confirm('Delete ALL captured files?'))return;await api('/storage-clear',{method:'POST'});loadStorageList()}
+async function resetDevice(){if(!confirm('Reset device?'))return;await fetch('/reset',{method:'HEAD'})}
+
+// === CONNECTIVITY CHECK ===
+let wasDisconnected=false;
+async function checkConn(){
+  try{
+    const r=await fetch('/status',{signal:AbortSignal.timeout(3000)});
+    if(r.ok){
+      document.getElementById('connDot').className='dot dot-green';
+      document.getElementById('connText').textContent='Connected';
+      if(wasDisconnected){
+        wasDisconnected=false;
+        log('autoLog','Bağlantı geri geldi, durum güncelleniyor...','s');
+        autoRecover();
+      }
+      return;
+    }
+  }catch(e){}
+  if(!wasDisconnected){wasDisconnected=true;log('autoLog','Bağlantı koptu...','w')}
+  document.getElementById('connDot').className='dot dot-red';document.getElementById('connText').textContent='Disconnected';
+}
+
+// === AUTO RECOVERY: check if attack/monitor already running on page load ===
+async function autoRecover(){
+  // Check auto attack status
+  const a=await api('/auto-status');
+  if(a && (a.state==='attacking'||a.state==='scanning')){
+    log('autoLog','Attack devam ediyor, yeniden bağlanıldı!','s');
+    showPage('auto');
+    document.getElementById('btnAutoStart').disabled=true;
+    document.getElementById('btnAutoStop').disabled=false;
+    document.getElementById('autoProgress').style.display='block';
+    document.getElementById('aTotal').textContent=a.total;
+    autoPolling=setInterval(pollAutoStatus,1500);
+    await loadAutoTargets();
+  } else if(a && a.state==='complete' && a.total>0){
+    log('autoLog','Attack tamamlanmış! Success:'+a.success+' Failed:'+a.failed,'s');
+    showPage('auto');
+    document.getElementById('aTotal').textContent=a.total;
+    document.getElementById('aSuccess').textContent=a.success;
+    document.getElementById('aFailed').textContent=a.failed;
+    document.getElementById('autoProgress').style.display='block';
+    document.getElementById('autoProgressBar').style.width='100%';
+    document.getElementById('autoProgressPct').textContent='100%';
+    document.getElementById('autoProgressText').textContent='Complete!';
+    await loadAutoTargets();
+  }
+
+  // Check smart monitor status
+  const m=await api('/smart-status');
+  if(m && m.state && m.state!=='idle' && m.state!=='stopped'){
+    document.getElementById('btnMonStart').disabled=true;
+    document.getElementById('btnMonStop').disabled=false;
+    document.getElementById('monStatus').className='badge badge-green badge-pulse';
+    document.getElementById('monStatus').textContent='Running';
+    monPolling=setInterval(pollMonitorStatus,2000);
+    loadMonitorDB();
+  }
+}
+
+// === INIT ===
+autoRecover();
+refreshDash();
+setInterval(checkConn,5000);
+startDashPolling();
+</script>
+</body>
+</html>
